@@ -1,0 +1,263 @@
+{
+  "entities": {
+    "Ticket": {
+      "title": "Civic Maintenance Ticket",
+      "description": "AI-classified civic infrastructure issue ticket with real-time coordinates, priority score, department routing, and email alert status.",
+      "type": "object",
+      "properties": {
+        "trackingId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32,
+          "pattern": "^CL-[0-9]{4}-[A-Z0-9]{4,8}$",
+          "description": "Human-readable tracking identifier for the citizen and department."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public civic issue visibility marker for map and status board queries."
+        },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the citizen who submitted the report."
+        },
+        "reporterDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the reporter."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Pothole",
+            "Graffiti",
+            "Broken Streetlight",
+            "Sidewalk Damage",
+            "Illegal Dumping",
+            "Traffic Signal Issue",
+            "Other"
+          ],
+          "description": "Computer-vision classified civic issue category."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140,
+          "description": "Short summary title of the detected issue."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500,
+          "description": "Detailed AI inspection assessment and recommended crew action."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"],
+          "description": "Assessed hazard severity tier."
+        },
+        "priorityScore": {
+          "type": "integer",
+          "description": "Auto-calculated dispatch priority score from 1 to 100."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Reported", "Dispatched", "In Progress", "Resolved"],
+          "description": "Current municipal resolution lifecycle status."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Assigned municipal department."
+        },
+        "assignedAuthority": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Local authority unit assigned to resolve the ticket."
+        },
+        "departmentEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Department dispatch email address notified on submission."
+        },
+        "recommendedSlaHours": {
+          "type": "integer",
+          "description": "Target service level agreement response window in hours."
+        },
+        "aiConfidence": {
+          "type": "integer",
+          "description": "Model classification confidence percentage (0-100)."
+        },
+        "detectedFeatures": {
+          "type": "array",
+          "description": "Up to 8 visual cues detected by computer vision."
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude coordinate of the reported issue."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude coordinate of the reported issue."
+        },
+        "streetAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240,
+          "description": "Reverse-geocoded street address or intersection."
+        },
+        "locationAccuracyMeters": {
+          "type": "number",
+          "description": "Reported GPS accuracy radius in meters."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "URL path to the uploaded or asset evidence image."
+        },
+        "emailAlertStatus": {
+          "type": "string",
+          "enum": ["Pending", "Dispatched", "Queued", "Failed"],
+          "description": "Delivery state of the automated department email alert."
+        },
+        "emailAlertMessageId": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "SMTP or dispatch message identifier for the triggered email alert."
+        },
+        "emailAlertPreviewUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional preview URL for test SMTP inspection."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when ticket was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when ticket was last updated."
+        }
+      },
+      "required": [
+        "trackingId",
+        "visibility",
+        "reporterUid",
+        "reporterDisplayName",
+        "category",
+        "title",
+        "description",
+        "severity",
+        "priorityScore",
+        "status",
+        "department",
+        "assignedAuthority",
+        "departmentEmail",
+        "recommendedSlaHours",
+        "aiConfidence",
+        "detectedFeatures",
+        "lat",
+        "lng",
+        "streetAddress",
+        "locationAccuracyMeters",
+        "imageUrl",
+        "emailAlertStatus",
+        "emailAlertMessageId",
+        "emailAlertPreviewUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TicketEvent": {
+      "title": "Ticket Audit Event",
+      "description": "Chronological lifecycle event tied to a civic maintenance ticket.",
+      "type": "object",
+      "properties": {
+        "ticketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["CREATED", "EMAIL_ALERT", "STATUS_CHANGE", "DEPARTMENT_ROUTED"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "statusAfter": {
+          "type": "string",
+          "enum": ["Reported", "Dispatched", "In Progress", "Resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ticketId",
+        "actorUid",
+        "eventType",
+        "summary",
+        "statusAfter",
+        "createdAt"
+      ]
+    },
+    "UserPrivateNotification": {
+      "title": "Private User Notification Contact",
+      "description": "Isolated PII record storing a user's optional email address for status updates.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "notificationEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "notificationEmail", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/Ticket" },
+      "description": "Public civic maintenance tickets visible on the interactive map and issue status board."
+    },
+    "/tickets/{ticketId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/TicketEvent" },
+      "description": "Audit log events under each civic maintenance ticket."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateNotification" },
+      "description": "Strictly private user notification preferences isolated from public ticket records."
+    }
+  }
+}

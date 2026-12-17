@@ -1,0 +1,345 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unspecified paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'arnavgarg833@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Ticket Validation Blueprint ---
+    function isValidCategory(cat) {
+      return cat is string && cat in [
+        'Pothole',
+        'Graffiti',
+        'Broken Streetlight',
+        'Sidewalk Damage',
+        'Illegal Dumping',
+        'Traffic Signal Issue',
+        'Other'
+      ];
+    }
+
+    function isValidSeverity(sev) {
+      return sev is string && sev in ['Low', 'Medium', 'High', 'Critical'];
+    }
+
+    function isValidStatus(st) {
+      return st is string && st in ['Reported', 'Dispatched', 'In Progress', 'Resolved'];
+    }
+
+    function isValidEmailAlertStatus(st) {
+      return st is string && st in ['Pending', 'Dispatched', 'Queued', 'Failed'];
+    }
+
+    function isValidDetectedFeatures(list) {
+      return list is list &&
+        list.size() <= 8 &&
+        (list.size() == 0 || (list[0] is string && list[0].size() <= 80));
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+          'trackingId',
+          'visibility',
+          'reporterUid',
+          'reporterDisplayName',
+          'category',
+          'title',
+          'description',
+          'severity',
+          'priorityScore',
+          'status',
+          'department',
+          'assignedAuthority',
+          'departmentEmail',
+          'recommendedSlaHours',
+          'aiConfidence',
+          'detectedFeatures',
+          'lat',
+          'lng',
+          'streetAddress',
+          'locationAccuracyMeters',
+          'imageUrl',
+          'emailAlertStatus',
+          'emailAlertMessageId',
+          'emailAlertPreviewUrl',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'trackingId',
+          'visibility',
+          'reporterUid',
+          'reporterDisplayName',
+          'category',
+          'title',
+          'description',
+          'severity',
+          'priorityScore',
+          'status',
+          'department',
+          'assignedAuthority',
+          'departmentEmail',
+          'recommendedSlaHours',
+          'aiConfidence',
+          'detectedFeatures',
+          'lat',
+          'lng',
+          'streetAddress',
+          'locationAccuracyMeters',
+          'imageUrl',
+          'emailAlertStatus',
+          'emailAlertMessageId',
+          'emailAlertPreviewUrl',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.trackingId is string &&
+        data.trackingId.size() >= 8 &&
+        data.trackingId.size() <= 32 &&
+        data.trackingId.matches('^CL-[0-9]{4}-[A-Z0-9]{4,8}$') &&
+        data.visibility is string &&
+        data.visibility == 'public' &&
+        data.reporterUid is string &&
+        data.reporterUid.size() >= 1 &&
+        data.reporterUid.size() <= 128 &&
+        data.reporterUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.reporterDisplayName is string &&
+        data.reporterDisplayName.size() >= 1 &&
+        data.reporterDisplayName.size() <= 80 &&
+        isValidCategory(data.category) &&
+        data.title is string &&
+        data.title.size() >= 3 &&
+        data.title.size() <= 140 &&
+        data.description is string &&
+        data.description.size() >= 5 &&
+        data.description.size() <= 1500 &&
+        isValidSeverity(data.severity) &&
+        data.priorityScore is int &&
+        data.priorityScore >= 1 &&
+        data.priorityScore <= 100 &&
+        isValidStatus(data.status) &&
+        data.department is string &&
+        data.department.size() >= 3 &&
+        data.department.size() <= 120 &&
+        data.assignedAuthority is string &&
+        data.assignedAuthority.size() >= 3 &&
+        data.assignedAuthority.size() <= 120 &&
+        data.departmentEmail is string &&
+        data.departmentEmail.size() >= 5 &&
+        data.departmentEmail.size() <= 120 &&
+        data.recommendedSlaHours is int &&
+        data.recommendedSlaHours >= 1 &&
+        data.recommendedSlaHours <= 720 &&
+        data.aiConfidence is int &&
+        data.aiConfidence >= 0 &&
+        data.aiConfidence <= 100 &&
+        isValidDetectedFeatures(data.detectedFeatures) &&
+        data.lat is number &&
+        data.lat >= -90 &&
+        data.lat <= 90 &&
+        data.lng is number &&
+        data.lng >= -180 &&
+        data.lng <= 180 &&
+        data.streetAddress is string &&
+        data.streetAddress.size() >= 3 &&
+        data.streetAddress.size() <= 240 &&
+        data.locationAccuracyMeters is number &&
+        data.locationAccuracyMeters >= 0 &&
+        data.locationAccuracyMeters <= 50000 &&
+        data.imageUrl is string &&
+        data.imageUrl.size() >= 1 &&
+        data.imageUrl.size() <= 300 &&
+        isValidEmailAlertStatus(data.emailAlertStatus) &&
+        data.emailAlertMessageId is string &&
+        data.emailAlertMessageId.size() <= 200 &&
+        data.emailAlertPreviewUrl is string &&
+        data.emailAlertPreviewUrl.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicketEvent(data, ticketId) {
+      return data.keys().hasAll([
+          'ticketId',
+          'actorUid',
+          'eventType',
+          'summary',
+          'statusAfter',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ticketId',
+          'actorUid',
+          'eventType',
+          'summary',
+          'statusAfter',
+          'createdAt'
+        ]) &&
+        data.ticketId is string &&
+        data.ticketId == ticketId &&
+        data.ticketId.size() <= 64 &&
+        data.actorUid is string &&
+        data.actorUid == request.auth.uid &&
+        data.actorUid.size() <= 128 &&
+        data.actorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.eventType is string &&
+        data.eventType in ['CREATED', 'EMAIL_ALERT', 'STATUS_CHANGE', 'DEPARTMENT_ROUTED'] &&
+        data.summary is string &&
+        data.summary.size() >= 3 &&
+        data.summary.size() <= 300 &&
+        isValidStatus(data.statusAfter) &&
+        data.createdAt == request.time;
+    }
+
+    function isValidUserPrivateNotification(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'notificationEmail', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'notificationEmail', 'updatedAt']) &&
+        data.ownerUid is string &&
+        data.ownerUid == userId &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid.size() <= 128 &&
+        data.notificationEmail is string &&
+        data.notificationEmail.size() >= 3 &&
+        data.notificationEmail.size() <= 160 &&
+        data.updatedAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Civic Maintenance Tickets (No user PII stored here)
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (
+        existing().visibility == 'public' ||
+        (isSignedIn() && existing().reporterUid == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if existing().visibility == 'public' ||
+        (isSignedIn() && existing().reporterUid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'Reported' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().trackingId == existing().trackingId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'Resolved' &&
+            (
+              // Action 1: Reporter attaches email dispatch receipt immediately after submission
+              (
+                existing().reporterUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'emailAlertStatus',
+                  'emailAlertMessageId',
+                  'emailAlertPreviewUrl',
+                  'updatedAt'
+                ])
+              ) ||
+              // Action 2: Reporter or verified civic dispatcher advances lifecycle status
+              (
+                existing().reporterUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status',
+                  'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(ticketId) && isAdmin();
+
+      // Master Gate for Ticket Audit Events
+      match /events/{eventId} {
+        allow get: if isValidId(ticketId) &&
+          isValidId(eventId) &&
+          exists(/databases/$(database)/documents/tickets/$(ticketId)) &&
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.visibility == 'public';
+
+        allow list: if isValidId(ticketId) &&
+          exists(/databases/$(database)/documents/tickets/$(ticketId)) &&
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.visibility == 'public';
+
+        allow create: if isVerifiedUser() &&
+          isValidId(ticketId) &&
+          isValidId(eventId) &&
+          isValidTicketEvent(incoming(), ticketId) &&
+          exists(/databases/$(database)/documents/tickets/$(ticketId)) &&
+          (
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.reporterUid == request.auth.uid ||
+            isAdmin()
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 2. Private User Notification Contacts (Strict PII Isolation)
+    match /users/{userId}/private/{docId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(docId) &&
+        request.auth.uid == userId;
+
+      allow list: if false;
+
+      allow create, update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(docId) &&
+        request.auth.uid == userId &&
+        isValidUserPrivateNotification(incoming(), userId);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(docId) &&
+        request.auth.uid == userId;
+    }
+
+    // 3. Trusted Admin Directory (Read-only self check; managed out-of-band)
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+  }
+}

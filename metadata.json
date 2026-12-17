@@ -1,0 +1,6 @@
+{
+  "name": "CivicLens",
+  "description": "AI-powered civic infrastructure issue detection, real-time geolocation, automated maintenance ticket routing, and live municipal status tracking.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
